@@ -1,0 +1,131 @@
+name: dsv100-ui-competitors
+
+# All three reach vLLM through the socat bridge on the docker0 gateway
+# (vLLM itself stays bound to 127.0.0.1:18042).
+x-openai-env: &openai-env
+  OPENAI_API_BASE_URL: http://172.17.0.1:18043/v1
+  OPENAI_API_KEY: sk-local-dsv100
+
+services:
+  # MIT, multi-provider, needs MongoDB for users/chats.
+  librechat:
+    image: librechat/librechat:latest
+    container_name: librechat
+    restart: unless-stopped
+    # Image still not obtainable on this network (Docker Hub/GHCR throttled).
+    # Keep it behind a profile so the default stack starts cleanly.
+    profiles: ["librechat"]
+    ports:
+      - "3080:3080"
+    depends_on:
+      - librechat-mongo
+    environment:
+      MONGO_URI: mongodb://librechat-mongo:27017/LibreChat
+      CONFIG_PATH: /app/librechat.yaml
+      JWT_SECRET: dsv100-jwt-secret-change-me
+      JWT_REFRESH_SECRET: dsv100-jwt-refresh-change-me
+      CREDS_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      CREDS_IV: 0123456789abcdef0123456789abcdef
+      ALLOW_REGISTRATION: "true"
+    volumes:
+      - /opt/dsv100-ui/librechat.yaml:/app/librechat.yaml:ro
+
+  librechat-mongo:
+    image: mongo:7.0
+    container_name: librechat-mongo
+    restart: unless-stopped
+    profiles: ["librechat"]
+    volumes:
+      - /opt/dsv100-ui/librechat-mongo:/data/db
+
+  # MIT, single container, document workspaces. Generic OpenAI-compatible provider.
+  anythingllm:
+    image: mintplexlabs/anythingllm:latest
+    container_name: anythingllm
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      LLM_PROVIDER: generic-openai
+      GENERIC_OPEN_AI_BASE_PATH: http://172.17.0.1:18043/v1
+      GENERIC_OPEN_AI_MODEL_PREF: deepseek-v4.1-flash
+      GENERIC_OPEN_AI_API_KEY: sk-local-dsv100
+      STORAGE_DIR: /app/server/storage
+    volumes:
+      - /opt/dsv100-ui/anythingllm:/app/server/storage
+
+  # Community license, polished UI. v2 is a database-backed app: ParadeDB
+  # (Postgres + pg_search + vector) is required, plain postgres will fail
+  # migrations with "pg_search.control" missing.
+  lobehub:
+    image: lobehub/lobehub:latest
+    container_name: lobehub
+    restart: unless-stopped
+    ports:
+      - "3210:3210"
+    env_file:
+      - /opt/dsv100-ui/lobehub-secrets.env
+    environment:
+      DATABASE_URL: postgresql://lobehub:lobehubpass@lobehub-pg:5432/lobehub
+      APP_URL: http://192.168.3.155:3210
+      # Local MinIO; browser-reachable endpoint for presigned URLs, internal
+      # endpoint for the server's own S3 calls.
+      S3_ENDPOINT: http://192.168.3.155:19000
+      S3_INTERNAL_ENDPOINT: http://minio:9000
+      S3_BUCKET: lobehub
+      S3_REGION: us-east-1
+      S3_ENABLE_PATH_STYLE: "1"
+      S3_ACCESS_KEY_ID: dsv100
+      S3_SECRET_ACCESS_KEY: ${MINIO_PASSWORD:-change-me}
+      # Keep the UI usable on an isolated network: hide cloud-backed surfaces.
+      FEATURE_FLAGS: "-check_updates"
+      OPENAI_API_KEY: sk-local-dsv100
+      OPENAI_PROXY_URL: http://172.17.0.1:18043/v1
+    depends_on:
+      - lobehub-pg
+    networks: [lobehub]
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    restart: unless-stopped
+    command: server /data --address :9000 --console-address :9001
+    ports:
+      - "19000:9000"
+      - "19001:9001"
+    environment:
+      MINIO_ROOT_USER: dsv100
+      MINIO_ROOT_PASSWORD: ${MINIO_PASSWORD:-change-me}
+    volumes:
+      - /opt/dsv100-ui/minio:/data
+    networks: [lobehub]
+
+  lobehub-pg:
+    image: paradedb/paradedb:latest
+    container_name: lobehub-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lobehub
+      POSTGRES_PASSWORD: lobehubpass
+      POSTGRES_DB: lobehub
+    volumes:
+      - /opt/dsv100-ui/lobehub-pg:/var/lib/postgresql/data
+    networks: [lobehub]
+
+  # Legacy v1 client (LobeChat 1.51.3); superseded by lobehub above.
+  lobechat:
+    image: lobehub/lobe-chat:latest
+    container_name: lobechat
+    restart: unless-stopped
+    profiles: ["legacy"]
+    ports:
+      - "3210:3210"
+    environment:
+      OPENAI_API_KEY: sk-local-dsv100
+      OPENAI_PROXY_URL: http://172.17.0.1:18043/v1
+      ACCESS_CODE: dsv100
+
+networks:
+  lobehub:
+    name: dsv100-lobehub
+    external: true

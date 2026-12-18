@@ -1,0 +1,32 @@
+[Unit]
+Description=dsv100 GPU node monitor (JSON API on port 19100)
+Documentation=file:/opt/dsv100-monitor/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+ExecStart=/usr/bin/python3 /opt/dsv100-monitor/run.py --config /etc/dsv100-monitor/config.json
+EnvironmentFile=-/etc/dsv100-monitor/env
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=20
+UMask=0027
+
+# Root is required for SMART ioctls and journalctl -k.
+# Do NOT use ProtectSystem/ProtectHome/PrivateTmp here: they remount or shadow
+# host paths, which makes /proc/mounts and statvfs report the sandbox view
+# instead of the real filesystem state this service exists to observe.
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=dsv100-monitor
+
+[Install]
+WantedBy=multi-user.target

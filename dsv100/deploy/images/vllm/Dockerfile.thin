@@ -1,0 +1,19 @@
+# Thin runtime image for the custom 1Cat-vLLM SM70 stack.
+#
+# The venv/src tree is 11 GB / ~100k files; unpacking that into a layer on
+# gpu19's containerd takes hours (measured ~160 MB/min), so this image ships
+# the CUDA base + launcher and mounts the runtime read-only at the same paths.
+# Models are mounted the same way.
+FROM nvidia/cuda:12.8.1-base-ubuntu24.04
+
+COPY entrypoint.sh /usr/local/bin/dsv100-serve
+RUN chmod +x /usr/local/bin/dsv100-serve
+
+ENV PATH=/opt/dsv100-engine/.venv-pp2/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    CUDA_HOME=/usr/local/cuda \
+    VLLM_WORKER_MULTIPROC_METHOD=spawn \
+    HF_HUB_OFFLINE=1
+
+WORKDIR /opt/dsv100-engine/run-pp2
+EXPOSE 18042
+ENTRYPOINT ["/usr/local/bin/dsv100-serve"]

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+NODE_RANK=${1:?usage: run_node.sh <0|1> [extra vllm args...]}
+shift
+if [ "$NODE_RANK" = "0" ]; then
+  IP=172.31.0.1
+  KIT_SRC=/opt/dsv100-models/offline-plan-a-kit/native-pp4-safetensors/src
+else
+  IP=172.31.0.2
+  KIT_SRC=/opt/dsv100-engine/offline-plan-a-kit/native-pp4-safetensors/src
+fi
+export PYTHONPATH="$KIT_SRC"
+export CUDA_HOME=/usr/local/cuda-12.8
+export PATH="/usr/local/cuda-12.8/bin:/opt/dsv100-engine/.venv-pp2/bin:$PATH"
+export VLLM_HOST_IP="$IP"
+export NCCL_SOCKET_IFNAME=ibp183s0f0
+export GLOO_SOCKET_IFNAME=ibp183s0f0
+export NCCL_IB_HCA=mlx5_0:1
+export NCCL_IB_DISABLE=0
+export NCCL_NET_GDR_LEVEL=0
+export NCCL_P2P_LEVEL=NVL
+export CUDA_DEVICE_ORDER=PCI_BUS_ID
+export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+export VLLM_V41_NATIVE=1
+export VLLM_PP_LAYER_PARTITION=8,12,12,8
+export VLLM_GGUF_EXPERT_CACHE_JIT=1
+export VLLM_V41K_LIB="$KIT_SRC/benchmarks/deepseek_v41/v41k/build/v41k.so"
+export VLLM_V41_FP8_GEMV=1
+export VLLM_V41_EM=1
+export VLLM_V41_AR_ALLGATHER=1
+export VLLM_V41_PP_RANK0=1
+export VLLM_V41_FUSE_ATTN_PREP=1
+export VLLM_V41_FUSE_ATTN_POST=1
+export VLLM_V41_MARKOV_SHARD=1
+export VLLM_SM70_TP4_PUSH_ALLREDUCE=0
+export VLLM_V41_INLINE_DRAFTS=${VLLM_V41_INLINE_DRAFTS:-0}
+export VLLM_V41_PP_SERIAL=${VLLM_V41_PP_SERIAL:-0}
+export VLLM_V41_ASYNC=${VLLM_V41_ASYNC:-1}
+export VLLM_V41_PP_TOKEN_NCCL=${VLLM_V41_PP_TOKEN_NCCL:-1}
+export VLLM_V41_ROUTE_CUDA=${VLLM_V41_ROUTE_CUDA:-1}
+export VLLM_V41_SHARED_STREAM=${VLLM_V41_SHARED_STREAM:-1}
+export VLLM_V41_Q8_GROUPED=${VLLM_V41_Q8_GROUPED:-1}
+export VLLM_V41_MOE_DEC=${VLLM_V41_MOE_DEC:-1}
+export VLLM_V41_ATTN_DEC=${VLLM_V41_ATTN_DEC:-1}
+export VLLM_V41_H16=${VLLM_V41_H16:-1}
+export VLLM_V41_ATTN_RING=${VLLM_V41_ATTN_RING:-1}
+export VLLM_V41_DEQUANT_MM_ROWS=${VLLM_V41_DEQUANT_MM_ROWS:-64}
+export VLLM_V41_LL_AR=${VLLM_V41_LL_AR:-1}
+export VLLM_V41_HC_SIDE=${VLLM_V41_HC_SIDE:-1}
+export VLLM_FAST_ARGMAX=${VLLM_FAST_ARGMAX:-1}
+export VLLM_V41_FUSED_CLIP=${VLLM_V41_FUSED_CLIP:-1}
+export VLLM_V41_ATTN_RING_PREFILL=${VLLM_V41_ATTN_RING_PREFILL:-1}
+export VLLM_V41_PP_SEND_DEFER=${VLLM_V41_PP_SEND_DEFER:-1}
+export VLLM_V41_PP_RECV_EARLY=${VLLM_V41_PP_RECV_EARLY:-0}
+export VLLM_V41_ATTN_RING_POST=${VLLM_V41_ATTN_RING_POST:-1}
+export VLLM_V41_PREP_REGS=${VLLM_V41_PREP_REGS:-1}
+export VLLM_V41_GREEDY_VERIFY=${VLLM_V41_GREEDY_VERIFY:-1}
+export VLLM_V41_ROUTE_MATCH=${VLLM_V41_ROUTE_MATCH:-1}
+export VLLM_V41_W13_SWIGLU=${VLLM_V41_W13_SWIGLU:-1}
+export VLLM_V41_BATCH=${VLLM_V41_BATCH:-1}
+export VLLM_V41_WINDOW_RING=${VLLM_V41_WINDOW_RING:-0}
+export VLLM_V41_PP_MICRO=${VLLM_V41_PP_MICRO:-1}
+export VLLM_V41_VISION=${VLLM_V41_VISION:-1}
+export VLLM_V41_INDEX_SHARD=${VLLM_V41_INDEX_SHARD:-1}
+export VLLM_V41_SESSION_PREFIX=${VLLM_V41_SESSION_PREFIX:-1}
+export VLLM_V41_LAZY_OUTPUT_IDS=${VLLM_V41_LAZY_OUTPUT_IDS:-1}
+export VLLM_V41_FAST_READD=${VLLM_V41_FAST_READD:-1}
+export VLLM_WORKER_MULTIPROC_METHOD=spawn
+CFG="${V41_CONFIG:-/opt/dsv100-engine/run-native-pp4/serve-native-pp4-batch-graph.yaml}"
+ARGS="--config $CFG --nnodes 2 --node-rank $NODE_RANK --master-addr 172.31.0.1 --master-port 29511"
+if [ "$NODE_RANK" != "0" ]; then
+  ARGS="$ARGS --headless"
+fi
+exec /opt/dsv100-engine/.venv-pp2/bin/python -m vllm.entrypoints.cli.main serve $ARGS ${V41_ARGS:---async-scheduling} "$@"

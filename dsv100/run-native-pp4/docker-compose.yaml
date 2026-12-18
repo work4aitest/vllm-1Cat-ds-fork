@@ -1,0 +1,47 @@
+name: dsv100-deepseek-pp4
+
+services:
+  vllm-deepseek-pp4-node0:
+    image: dsv100/vllm-sm70:2026-11-27-thin
+    container_name: vllm-deepseek-pp4-node0
+    restart: unless-stopped
+    network_mode: host
+    ipc: host
+    privileged: true
+    ulimits:
+      memlock: -1
+    entrypoint: ["/bin/bash", "/opt/dsv100-engine/run-native-pp4/run_node.sh", "0"]
+    volumes:
+      - /opt/dsv100-tools:/opt/dsv100-tools:ro
+      - /opt/dsv100-engine:/opt/dsv100-engine:ro
+      - /opt/dsv100-models:/opt/dsv100-models:ro
+      - /opt/dsv100-engine/run-native-pp4/logs:/opt/dsv100-engine/run-native-pp4/logs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  vllm-deepseek-pp4-node1:
+    image: dsv100/vllm-sm70:2026-11-27
+    container_name: vllm-deepseek-pp4-node1
+    restart: unless-stopped
+    network_mode: host
+    ipc: host
+    privileged: true
+    ulimits:
+      memlock: -1
+    entrypoint: ["/bin/bash", "/opt/dsv100-engine/run-native-pp4/run_node.sh", "1"]
+    volumes:
+      - /opt/dsv100-tools:/opt/dsv100-tools:ro
+      - /opt/dsv100-engine:/opt/dsv100-engine:ro
+      - /opt/dsv100-engine/run-native-pp4/logs:/opt/dsv100-engine/run-native-pp4/logs
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
