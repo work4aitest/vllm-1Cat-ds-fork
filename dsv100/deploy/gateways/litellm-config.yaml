@@ -1,0 +1,13 @@
+model_list:
+  - model_name: deepseek-v4.1-flash
+    litellm_params:
+      model: hosted_vllm/deepseek-v4.1-flash
+      api_base: http://127.0.0.1:18042/v1
+      api_key: "EMPTY"
+
+litellm_settings:
+  disable_hf_tokenizer_download: true
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  disable_model_info_refresh: true

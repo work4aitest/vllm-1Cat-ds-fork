@@ -1,0 +1,43 @@
+{
+  "bind": "0.0.0.0",
+  "port": 19100,
+  "api_key": "",
+  "cors_origin": "*",
+  "fast_interval_s": 5,
+  "slow_interval_s": 30,
+  "smart_interval_s": 60,
+  "event_cooldown_s": 300,
+  "event_buffer": 1000,
+  "journal_backfill_minutes": 60,
+  "journal_max_lines": 2000,
+  "state_dir": "/var/lib/dsv100-monitor",
+  "expected_gpu_count": 8,
+  "disks": [],
+  "interfaces_exclude": [
+    "lo",
+    "docker*",
+    "veth*",
+    "br-*",
+    "virbr*",
+    "tun*",
+    "tap*"
+  ],
+  "thresholds": {
+    "fs_usage_warn_pct": 85,
+    "fs_usage_crit_pct": 95,
+    "fs_inode_warn_pct": 90,
+    "cpu_temp_warn_c": 85,
+    "cpu_temp_crit_c": 95,
+    "gpu_temp_warn_c": 80,
+    "gpu_temp_crit_c": 90,
+    "gpu_mem_warn_pct": 97,
+    "gpu_mem_crit_pct": 99.5,
+    "disk_temp_warn_c": 50,
+    "disk_temp_crit_c": 60,
+    "mem_available_warn_pct": 10,
+    "mem_available_crit_pct": 5,
+    "psi_cpu_some_warn": 50,
+    "psi_io_some_warn": 50,
+    "psi_mem_full_warn": 20
+  }
+}

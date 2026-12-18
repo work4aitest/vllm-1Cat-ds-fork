@@ -1,0 +1,40 @@
+# Portainer + Open WebUI on gpu19.
+# Both images are archived under /opt/dsv100-bundle/containers/ for offline restore:
+#   docker load -i /opt/dsv100-bundle/containers/portainer-ce-2.45.4.tar.gz
+#   docker load -i /opt/dsv100-bundle/containers/open-webui-v0.13.5.tar.gz
+name: dsv100-ui
+
+services:
+  portainer:
+    image: portainer/portainer-ce:2.45.4
+    container_name: portainer
+    restart: unless-stopped
+    ports:
+      - "9000:9000"
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/dsv100-ui/portainer-data:/data
+      # Pre-seeded admin avoids Portainer's 5-minute initialisation timeout.
+      - /opt/dsv100-ui/portainer-admin-password:/run/secrets/portainer-admin-password:ro
+    command:
+      - --admin-password-file=/run/secrets/portainer-admin-password
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:v0.13.5
+    container_name: open-webui
+    restart: unless-stopped
+    # Host networking so the UI can reach the engine on 127.0.0.1:18042,
+    # which is bound to loopback only.
+    network_mode: host
+    environment:
+      - OPENAI_API_BASE_URL=http://127.0.0.1:18042/v1
+      - OPENAI_API_KEY=sk-local-dsv100
+      - ENABLE_OLLAMA_API=false
+      - WEBUI_AUTH=true
+      - ENABLE_OPENAI_API=true
+      # No HuggingFace fetch at boot: the bundle must install and run offline.
+      - OFFLINE_MODE=true
+      - HF_HUB_OFFLINE=1
+    volumes:
+      - /opt/dsv100-ui/open-webui-data:/app/backend/data

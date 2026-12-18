@@ -1,0 +1,18 @@
+apiVersion: networking.higress.io/v1
+kind: McpBridge
+metadata:
+  name: default
+  namespace: higress-system
+  resourceVersion: "1"
+spec:
+  registries:
+  - domain: 127.0.0.1:18301
+    name: higress-console
+    port: 80
+    type: static
+  - name: llm-vllm.internal
+    type: static
+    protocol: http
+    # socat bridge: vLLM stays on loopback, containers reach it via docker0.
+    domain: 172.17.0.1:18043
+    port: 80

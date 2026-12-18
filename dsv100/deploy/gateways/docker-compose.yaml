@@ -1,0 +1,89 @@
+name: dsv100-gateways
+
+services:
+  # Shepherd Model Gateway — Rust, cache-aware routing, per-tenant keys.
+  # Host networking: the vLLM upstream is bound to 127.0.0.1 only.
+  smg:
+    # 1.13.0 is what Docker Hub carries (1.14.0 also tagged); GHCR 1.15.0 is
+    # unreachable from this network. 1.13 has no --api-key flag.
+    image: lightseekorg/smg:1.13.0
+    container_name: smg
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HF_HUB_OFFLINE: "1"
+      RUST_LOG: info
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "18100"
+      - --worker-urls
+      - http://127.0.0.1:18042
+      - --policy
+      - cache_aware
+      - --disable-tokenizer-autoload
+
+  # LiteLLM Proxy — stateless config mode (virtual keys/budgets need Postgres, not enabled).
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: litellm
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /opt/dsv100-gateways/litellm/config.yaml:/app/config.yaml:ro
+    environment:
+      LITELLM_MASTER_KEY: sk-litellm-master-local
+      LITELLM_OFFLINE_MODE: "true"
+      LITELLM_LOCAL_MODEL_COST_MAP: "True"
+      LITELLM_TELEMETRY_DISABLED: "true"
+      CHECKPOINT_DISABLE: "1"
+      STORE_MODEL_IN_DB: "True"
+    env_file:
+      # DATABASE_URL / UI_USERNAME / UI_PASSWORD for the admin UI.
+      - /opt/dsv100-gateways/litellm-secrets.env
+    depends_on:
+      - litellm-db
+    command:
+      - --config
+      - /app/config.yaml
+      - --host
+      - 0.0.0.0
+      - --port
+      - "18200"
+
+  # Backing store for the LiteLLM admin UI (virtual keys, spend, model CRUD).
+  litellm-db:
+    image: postgres:17
+    container_name: litellm-db
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"
+    environment:
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: litellm-local
+      POSTGRES_DB: litellm
+    volumes:
+      - /opt/dsv100-gateways/litellm-db:/var/lib/postgresql/data
+
+  # Higress all-in-one — Envoy + ai-proxy wasm, console on 18301.
+  higress:
+    image: higress-registry.cn-hangzhou.cr.aliyuncs.com/higress/all-in-one:latest
+    container_name: higress
+    restart: unless-stopped
+    # Bridge networking: Envoy hard-codes 8080 inside the image, which would
+    # Bridge networking keeps the console/gateway ports off the host's 8080.
+    # Envoy listens on GATEWAY_HTTP_PORT inside, so map 18300 -> 18300.
+    ports:
+      - "18300:18300"
+      - "18301:18301"
+    environment:
+      MODE: full
+      O11Y: "off"
+      USE_PLUGIN_SERVER: "on"
+      GATEWAY_HTTP_PORT: "18300"
+      GATEWAY_HTTPS_PORT: "18343"
+      CONSOLE_PORT: "18301"
+      GATEWAY_AUTO_HTTPS_ENABLED: "false"
+    volumes:
+      - /opt/dsv100-gateways/higress/data:/data

@@ -1,0 +1,38 @@
+model: /opt/dsv100-engine/models/DeepSeek-V4.1-Flash-1017
+tokenizer: /opt/dsv100-engine/models/DeepSeek-V4.1-Flash-1017
+tokenizer-mode: deepseek_v41
+served-model-name: deepseek-v4.1-flash
+host: 0.0.0.0
+port: 18000
+dtype: half
+tensor-parallel-size: 4
+pipeline-parallel-size: 4
+distributed-executor-backend: mp
+max-model-len: 131072
+max-num-seqs: 8
+max-num-batched-tokens: 4096
+kv-cache-memory-bytes: 4294967296
+gpu-memory-utilization: 0.96
+compilation-config:
+  mode: 0
+  cudagraph_mode: FULL_DECODE_ONLY
+  cudagraph_capture_sizes: [6, 12, 18, 24, 30, 36, 42, 48]
+  max_cudagraph_capture_size: 48
+no-async-scheduling: true
+enable-prefix-caching: true
+enable-chunked-prefill: true
+no-disable-custom-all-reduce: true
+enable-auto-tool-choice: true
+tool-call-parser: deepseek_v41
+reasoning-parser: deepseek_v4
+default-chat-template-kwargs: '{"thinking": true}'
+model-loader-extra-config:
+  engram_path: /opt/dsv100-engine/models/DeepSeek-V4.1-Flash-1017/engram
+speculative-config:
+  method: dspark
+  model: /opt/dsv100-engine/models/dspark-v41
+  quantization: fp8
+  num_speculative_tokens: 5
+  draft_load_config:
+    load_format: safetensors
+  enforce_eager: false

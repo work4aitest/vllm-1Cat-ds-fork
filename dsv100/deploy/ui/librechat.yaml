@@ -1,0 +1,16 @@
+# LibreChat custom endpoint: one OpenAI-compatible upstream (vLLM via HuggingFace-ish proxy).
+version: 1.2.8
+cache: true
+
+endpoints:
+  custom:
+    - name: "DeepSeek V4.1 Flash"
+      apiKey: "sk-local-dsv100"
+      baseURL: "http://172.17.0.1:18043/v1"
+      models:
+        default:
+          - "deepseek-v4.1-flash"
+        fetch: false
+      titleConvo: true
+      titleModel: "deepseek-v4.1-flash"
+      modelDisplayLabel: "deepseek-v4.1-flash"

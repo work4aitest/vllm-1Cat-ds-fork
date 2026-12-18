@@ -1,0 +1,32 @@
+apiVersion: extensions.higress.io/v1alpha1
+kind: WasmPlugin
+metadata:
+  annotations:
+    higress.io/wasm-plugin-title: AI Proxy
+  labels:
+    higress.io/resource-definer: higress
+    higress.io/wasm-plugin-built-in: "true"
+    higress.io/wasm-plugin-category: ai
+    higress.io/wasm-plugin-name: ai-proxy
+    higress.io/wasm-plugin-version: 2.0.4
+  name: ai-proxy-2.0.4
+  namespace: higress-system
+  resourceVersion: "1"
+spec:
+  defaultConfig: {}
+  defaultConfigDisable: true
+  matchRules:
+  - service:
+    - llm-vllm.internal.static
+    configDisable: false
+    config:
+      provider:
+        type: openai
+        apiTokens:
+        - "EMPTY"
+        modelMapping:
+          "deepseek-v4.1-flash": "deepseek-v4.1-flash"
+  failStrategy: FAIL_OPEN
+  phase: UNSPECIFIED_PHASE
+  priority: 100
+  url: http://localhost:8002/plugins/ai-proxy/2.0.4/plugin.wasm
